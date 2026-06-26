@@ -1,21 +1,259 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Calculator Panel</title>
-
-    <!-- CSS -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CLT Floor Panel Properties Calculator</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { background: #f8f9fa; }
+    .card { border: none; border-radius: .75rem; box-shadow: 0 2px 12px rgba(0,0,0,.08); }
+    .card-header { border-radius: .75rem .75rem 0 0 !important; font-weight: 600; }
+    .table-sm td, .table-sm th { padding: .35rem .6rem; font-size: .85rem; }
+    .result-value { font-size: 1.05rem; font-weight: 700; color: #0d6efd; }
+    .badge-formula { font-size: .78rem; background: #e9f0ff; color: #0d6efd; border-radius: .3rem; padding: 2px 6px; }
+    sup { font-size: .6em; }
+  </style>
 </head>
 <body>
-    <div class="container py-4">
-        <h1 class="mb-4">Calculator Panel</h1>
-        <!-- Write Input On Here -->
+<div class="container py-5">
+
+  <!-- Header -->
+  <div class="mb-4">
+    <h2 class="fw-bold mb-1">CLT Floor Panel Properties</h2>
+    <p class="text-muted mb-0">Calculate effective bending stiffness (EI<sub>eff</sub>) using Shear Analogy or Gamma method.</p>
+  </div>
+
+  <!-- ── INPUT SECTION ─────────────────────────────────────────────────── -->
+  <div class="card mb-4">
+    <div class="card-header bg-primary text-white">Input Parameters</div>
+    <div class="card-body">
+
+      <!-- Analytical Method -->
+      <h6 class="fw-semibold mb-2">Analytical Method</h6>
+      <div class="mb-3 d-flex gap-4">
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="method" id="m-sa" value="Shear Analogy" checked>
+          <label class="form-check-label" for="m-sa">
+            Shear Analogy
+            <small class="text-muted">(3–9 symmetric layers)</small>
+          </label>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="method" id="m-gm" value="Gamma">
+          <label class="form-check-label" for="m-gm">
+            Gamma Method
+            <small class="text-muted">(3 or 5 symmetric layers only)</small>
+          </label>
+        </div>
+      </div>
+
+      <!-- Panel Dimensions -->
+      <h6 class="fw-semibold mb-2">Panel Dimensions</h6>
+      <div class="row g-3 mb-3">
+        <div class="col-md-3">
+          <label class="form-label">Number of Layers</label>
+          <select id="input-num-layers" class="form-select">
+            <option value="3">3 layers</option>
+            <option value="5" selected>5 layers</option>
+            <option value="7">7 layers</option>
+            <option value="9">9 layers</option>
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Thickness per Layer (mm)</label>
+          <input type="number" id="input-thickness" class="form-control" value="35" min="1" max="500">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">b<sub>eff</sub> – Effective Width (mm)</label>
+          <input type="number" id="input-beff" class="form-control" value="1000" min="1">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">L<sub>ref</sub> – Reference Length (m)</label>
+          <input type="number" id="input-length" class="form-control" value="5" min="0.1" step="0.5">
+        </div>
+      </div>
+
+      <!-- Grade -->
+      <div class="row g-3 mb-3">
+        <div class="col-md-3">
+          <label class="form-label">Timber Grade</label>
+          <select id="input-grade" class="form-select">
+            <option>MGP10</option>
+            <option>MGP12</option>
+          </select>
+        </div>
+        <div class="col-md-9">
+          <label class="form-label d-block">&nbsp;</label>
+          <small class="text-muted">
+            MGP10: E₀ = 1100 MPa, E₉₀ = 110 MPa, G = 687.5 MPa, G<sub>R</sub> = 62.5 MPa<br>
+            MGP12: E₀ = 1100 MPa, E₉₀ = 110 MPa, G = 687.5 MPa, G<sub>R</sub> = 62.5 MPa
+          </small>
+        </div>
+      </div>
+
+      <!-- Layer Table -->
+      <h6 class="fw-semibold mb-2">CLT Layup</h6>
+      <p class="text-muted small mb-2">
+        Orientations are auto-set (0°/90° alternating). Adjust as needed.
+        Shear Analogy and Gamma require a symmetric layup (top mirrors bottom).
+      </p>
+      <div class="table-responsive">
+        <table class="table table-bordered table-sm align-middle">
+          <thead class="table-light">
+            <tr>
+              <th class="text-center">Layer</th>
+              <th class="text-center">Thickness (mm)</th>
+              <th class="text-center">Orientation</th>
+              <th class="text-center">Grade</th>
+            </tr>
+          </thead>
+          <tbody id="layer-tbody"></tbody>
+        </table>
+      </div>
+
+      <!-- Error -->
+      <div id="alert-box" class="alert alert-danger mt-2" style="display:none"></div>
+
+      <button id="btn-calculate" class="btn btn-primary mt-2 px-4">
+        Calculate Panel Properties
+      </button>
+    </div>
+  </div>
+
+  <!-- ── OUTPUT SECTION ────────────────────────────────────────────────── -->
+  <div id="output-section" style="display:none">
+
+    <!-- Section Properties -->
+    <div class="card mb-4">
+      <div class="card-header bg-secondary text-white">
+        Section Properties
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm table-bordered table-hover mb-0">
+            <thead class="table-light">
+              <tr>
+                <th class="text-center">Layer [-]</th>
+                <th class="text-center">t<sub>i</sub> (mm)</th>
+                <th class="text-center">z<sub>i</sub> from bottom (mm)</th>
+                <th class="text-center">θ<sub>i</sub> (°)</th>
+                <th class="text-center">E<sub>i,XX</sub> (MPa)</th>
+                <th class="text-center">G<sub>i</sub> (MPa)</th>
+              </tr>
+            </thead>
+            <tbody id="section-tbody"></tbody>
+          </table>
+        </div>
+      </div>
     </div>
 
-    <!-- Script -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="calculator.js"></script>
+    <!-- ── Shear Analogy Results ────────────────────────────────────────── -->
+    <div id="section-sa">
+      <div class="card mb-4">
+        <div class="card-header bg-info text-white">
+          Shear Analogy Method
+          <small class="ms-2 badge-formula">proHolz Vol.1, Section 4.1.3</small>
+        </div>
+        <div class="card-body">
+          <p class="mb-2 small text-muted">
+            Neutral Axis from bottom: <strong id="sa-na">–</strong>
+          </p>
+          <div class="table-responsive mb-3">
+            <table class="table table-sm table-bordered table-hover mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th class="text-center">Layer [-]</th>
+                  <th class="text-end">b<sub>eff</sub>·t<sub>i</sub>³/12 (mm⁴/m)</th>
+                  <th class="text-end">b<sub>eff</sub>·t<sub>i</sub>·h<sub>i</sub>² (mm⁴/m)</th>
+                  <th class="text-center">E<sub>i,XX</sub> (MPa)</th>
+                  <th class="text-end">E<sub>i</sub>I<sub>i</sub> (N·mm²/m)</th>
+                </tr>
+              </thead>
+              <tbody id="sa-tbody"></tbody>
+            </table>
+          </div>
+
+          <div class="row g-3">
+            <div class="col-md-6">
+              <div class="p-3 bg-light rounded">
+                <div class="text-muted small mb-1">ΣE<sub>i</sub>I<sub>i,XX</sub></div>
+                <div class="result-value" id="sa-sum">–</div>
+                <div class="text-muted small">N·mm²/m</div>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div class="p-3 bg-primary bg-opacity-10 rounded border border-primary">
+                <div class="text-muted small mb-1">EI<sub>eff</sub> (Bending Stiffness)</div>
+                <div class="result-value" id="sa-eieff">–</div>
+                <div class="text-muted small">N·mm²/m</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Gamma Results ────────────────────────────────────────────────── -->
+    <div id="section-gamma">
+      <div class="card mb-4">
+        <div class="card-header bg-success text-white">
+          Gamma Method
+          <small class="ms-2 badge-formula">proHolz Vol.1, Section 4.2</small>
+        </div>
+        <div class="card-body">
+          <p class="mb-2 small text-muted">
+            Neutral Axis from bottom: <strong id="gm-na">–</strong>
+          </p>
+          <div class="table-responsive mb-3">
+            <table class="table table-sm table-bordered table-hover mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th class="text-center">Layer [-]</th>
+                  <th class="text-center">γ<sub>i</sub> (–)</th>
+                  <th class="text-end">a<sub>i</sub> (mm)</th>
+                  <th class="text-end">b<sub>eff</sub>·t<sub>i</sub>³/12 (mm⁴/m)</th>
+                  <th class="text-end">γ<sub>i</sub>·b<sub>eff</sub>·t<sub>i</sub>·a<sub>i</sub>² (mm⁴/m)</th>
+                  <th class="text-center">E<sub>i,XX</sub> (MPa)</th>
+                  <th class="text-end">E<sub>i</sub>I<sub>i,eff</sub> (N·mm²/m)</th>
+                </tr>
+              </thead>
+              <tbody id="gm-tbody"></tbody>
+            </table>
+          </div>
+
+          <div class="row g-3">
+            <div class="col-md-6">
+              <div class="p-3 bg-light rounded">
+                <div class="text-muted small mb-1">ΣE<sub>i</sub>I<sub>i,eff,γ</sub></div>
+                <div class="result-value" id="gm-sum">–</div>
+                <div class="text-muted small">N·mm²/m</div>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div class="p-3 bg-success bg-opacity-10 rounded border border-success">
+                <div class="text-muted small mb-1">EI<sub>eff</sub> (Bending Stiffness)</div>
+                <div class="result-value" id="gm-eieff">–</div>
+                <div class="text-muted small">N·mm²/m</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /output-section -->
+
+</div><!-- /container -->
+
+<!-- Scripts -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="type/material-grade-type.js"></script>
+<script src="type/clt-layer-type.js"></script>
+<script src="type/clt-layer-properties-type.js"></script>
+<script src="type/clt-layup-type.js"></script>
+<script src="type/panel-properties-type.js"></script>
+<script src="calculation/panel-properties.js"></script>
+<script src="calculator.js"></script>
 </body>
 </html>
