@@ -136,11 +136,11 @@ function renderGamma(result) {
         return `
           <tr>
             <td class="text-center">Layer ${lp.layerIndex}</td>
-            ${is90 ? d : `<td class="text-center">${fmt(lp.gamma, 4)}</td>`}
+            <td class="text-center">${fmt(lp.EiXX, 0)}</td>
             ${is90 ? d : `<td class="text-end">${fmt(lp.ai, 2)}</td>`}
             ${is90 ? d : `<td class="text-end">${fmt(lp.beff_ti3_12, 0)}</td>`}
             ${is90 ? d : `<td class="text-end">${fmt(lp.beff_ti_h2, 0)}</td>`}
-            <td class="text-center">${fmt(lp.EiXX, 0)}</td>
+            ${is90 ? d : `<td class="text-center">${fmt(lp.gamma, 4)}</td>`}
             ${is90 ? d : `<td class="text-end"><span class="text-monospace">${fmtSci(lp.EiIi)}</span></td>`}
           </tr>`;
     }).join('');

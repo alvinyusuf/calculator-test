@@ -93,22 +93,6 @@ class ShearAnalogyMethod extends PanelProperties {
 // Valid for 3 or 5 symmetric layers only.
 // ---------------------------------------------------------------------------
 class GammaMethod extends PanelProperties {
-    /**
-     * Compute gamma factor for an effective (0°) layer.
-     * Formula (proHolz Vol.1 Section 4.2):
-     *   γ = 1 / (1 + π²·E·t² / (12·G_R·L²))
-     *
-     * @param {CLTLayerType} effLayer   - the 0° bending layer
-     * @param {CLTLayerType} connLayer  - adjacent 90° connector layer
-     * @param {number}       Lref       - reference length mm
-     */
-    _gamma(effLayer, connLayer, Lref) {
-        const E   = effLayer.grade.E;
-        const G_R = connLayer.grade.G_90;
-        const t   = effLayer.thickness;
-        return 1 / (1 + (Math.PI ** 2 * E * t ** 2) / (12 * G_R * Lref ** 2));
-    }
-
     calculate(layup) {
         const result  = new PanelPropertiesType('Gamma');
         const layers  = layup.getLayers();
@@ -117,23 +101,29 @@ class GammaMethod extends PanelProperties {
         const Lref    = layup.Lref;
 
         const centroids = this._centroids(layers);
+        const t_ref     = layers[n - 1].thickness;
+        // yi = absolute centroid from reference point (same reference as Shear Analogy)
+        const yi        = centroids.map(c => c + t_ref);
 
-        // Assign gamma factors -------------------------------------------
-        // layers[0] = top, layers[n-1] = bottom
-        // For 3-layer (0°,90°,0°): outer layers 0 and 2 get γ<1, connector is layer 1
-        // For 5-layer (0°,90°,0°,90°,0°): outer layers 0 and 4 get γ, middle (2) gets γ=1
+        // Indices of effective (0°) layers
+        const effIdx = layers.reduce((acc, l, i) => l.orientation === 0 ? [...acc, i] : acc, []);
+        const nEff   = effIdx.length;
+        // Middle effective layer (d2 in Excel) always gets γ = 1
+        const midEff = nEff === 3 ? effIdx[1] : -1;
+
+        // γ = 1 / (1 + π²·Ei·ti / ((beff/t_conn)·G_R·Lref²))
+        // AC = ti (tebal layer efektif), AD = beff/t_conn (tebal konektor berikutnya)
         const gammas = new Array(n).fill(1);
-
-        if (n === 3) {
-            // top outer: adjacent connector is layers[1]
-            gammas[0] = this._gamma(layers[0], layers[1], Lref);
-            gammas[2] = gammas[0];   // symmetric
-        } else if (n === 5) {
-            // outer layers adjacent to 90° connector
-            gammas[0] = this._gamma(layers[0], layers[1], Lref);
-            gammas[4] = gammas[0];   // symmetric
-            // middle 0° layer (index 2) stays γ=1
-        }
+        effIdx.forEach((i, k) => {
+            if (i === midEff) return;
+            const connIdx  = k < (nEff - 1) / 2 ? i + 1 : i - 1;
+            const t_i      = layers[i].thickness;
+            const t_conn   = layers[connIdx].thickness;
+            const b_over_d = beff / t_conn;
+            const G_R      = layers[connIdx].grade.G_90;
+            const E        = layers[i].grade.E;
+            gammas[i] = 1 / (1 + (Math.PI ** 2 * E * t_i) / (b_over_d * G_R * Lref ** 2));
+        });
 
         const zbar = this._neutralAxis(layers, centroids, gammas);
         result.neutralAxis = zbar;
@@ -141,15 +131,11 @@ class GammaMethod extends PanelProperties {
         let SEiIi_gamma = 0;
         const layerData = layers.map((layer, i) => {
             const lp = new CLTLayerPropertiesType(
-                i + 1,
-                layer.thickness,
-                centroids[i],
-                layer.orientation,
-                layer.EiXX,
-                layer.Gi
+                i + 1, layer.thickness, centroids[i],
+                layer.orientation, layer.EiXX, layer.Gi
             );
             lp.gamma       = gammas[i];
-            lp.ai          = Math.abs(centroids[i] - zbar); // absolute distance from NA
+            lp.ai          = Math.abs(centroids[i] - zbar);
             lp.beff_ti3_12 = beff * layer.thickness ** 3 / 12;
             lp.beff_ti_h2  = gammas[i] * beff * layer.thickness * lp.ai ** 2;
             lp.EiIi        = layer.EiXX * (lp.beff_ti3_12 + lp.beff_ti_h2);
@@ -157,9 +143,9 @@ class GammaMethod extends PanelProperties {
             return lp;
         });
 
-        result.layerData    = layerData;
-        result.SEiIi_gamma  = SEiIi_gamma;
-        result.EI_eff       = SEiIi_gamma;
+        result.layerData   = layerData;
+        result.SEiIi_gamma = SEiIi_gamma;
+        result.EI_eff      = SEiIi_gamma;
 
         return result;
     }
