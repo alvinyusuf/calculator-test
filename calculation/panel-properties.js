@@ -134,6 +134,7 @@ class GammaMethod extends PanelProperties {
                 i + 1, layer.thickness, centroids[i],
                 layer.orientation, layer.EiXX, layer.Gi
             );
+            lp.hi          = yi[i];
             lp.gamma       = gammas[i];
             lp.ai          = Math.abs(centroids[i] - zbar);
             lp.beff_ti3_12 = beff * layer.thickness ** 3 / 12;

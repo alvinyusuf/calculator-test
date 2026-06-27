@@ -105,9 +105,10 @@ function renderSectionProperties(layerData) {
       <tr>
         <td class="text-center">${lp.layerIndex}</td>
         <td class="text-center">${fmt(lp.ti, 1)}</td>
-        <td class="text-center">${fmt(lp.zi, 2)}</td>
+        <td class="text-center">${fmt(lp.hi, 2)}</td>
         <td class="text-center">${lp.theta}°</td>
         <td class="text-center">${fmt(lp.EiXX, 0)}</td>
+        <td class="text-center">${fmt(lp.hi, 2)}</td>
         <td class="text-center">${fmt(lp.Gi, 1)}</td>
       </tr>`).join('');
 }
