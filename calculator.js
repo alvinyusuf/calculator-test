@@ -113,7 +113,6 @@ function renderSectionProperties(layerData) {
 }
 
 function renderShearAnalogy(result, beff) {
-    document.getElementById('sa-na').textContent = fmt(result.neutralAxis, 2) + ' mm';
     const tbody = document.getElementById('sa-tbody');
     tbody.innerHTML = result.layerData.map(lp => `
       <tr>

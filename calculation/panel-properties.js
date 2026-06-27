@@ -54,11 +54,12 @@ class ShearAnalogyMethod extends PanelProperties {
     calculate(layup) {
         const result  = new PanelPropertiesType('Shear Analogy');
         const layers  = layup.getLayers();
+        const n       = layers.length;
         const beff    = layup.beff;
 
         const centroids = this._centroids(layers);
-        const zbar      = this._neutralAxis(layers, centroids);
-        result.neutralAxis = zbar;
+        // Reference point = bottom layer thickness below panel bottom face (per Excel)
+        const t_ref = layers[n - 1].thickness;
 
         let SEiIi = 0;
         const layerData = layers.map((layer, i) => {
@@ -70,7 +71,8 @@ class ShearAnalogyMethod extends PanelProperties {
                 layer.EiXX,
                 layer.Gi
             );
-            lp.hi         = centroids[i] - zbar;                        // distance from NA (signed)
+            // ai = absolute centroid position from reference (matches Excel yi / hi columns)
+            lp.hi          = centroids[i] + t_ref;
             lp.beff_ti3_12 = beff * layer.thickness ** 3 / 12;
             lp.beff_ti_h2  = beff * layer.thickness * lp.hi ** 2;
             lp.EiIi        = layer.EiXX * (lp.beff_ti3_12 + lp.beff_ti_h2);
