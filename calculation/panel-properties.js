@@ -95,25 +95,18 @@ class ShearAnalogyMethod extends PanelProperties {
 class GammaMethod extends PanelProperties {
     /**
      * Compute gamma factor for an effective (0°) layer.
-     * Uses: γ = 1 / (1 + π²·E·t·d·t_conn / (G_90·L²))
-     * where d = (t + t_conn)/2  (arm from effective-layer centroid to connector centroid)
+     * Formula (proHolz Vol.1 Section 4.2):
+     *   γ = 1 / (1 + π²·E·t² / (12·G_R·L²))
      *
-     * @param {CLTLayerType} effLayer    - the 0° bending layer
-     * @param {CLTLayerType} connLayer   - adjacent 90° connector layer
-     * @param {number}       beff        - effective width mm
-     * @param {number}       Lref        - reference length mm
+     * @param {CLTLayerType} effLayer   - the 0° bending layer
+     * @param {CLTLayerType} connLayer  - adjacent 90° connector layer
+     * @param {number}       Lref       - reference length mm
      */
-    _gamma(effLayer, connLayer, beff, Lref) {
-        const E      = effLayer.grade.E;
-        const G_90   = connLayer.grade.G_90;
-        const t      = effLayer.thickness;
-        const t_conn = connLayer.thickness;
-        const d      = (t + t_conn) / 2;            // distance centroid → connector centroid
-        // Kser per unit width = G_90 / t_conn
-        // γ = 1 / (1 + (π²/L²) · E·(beff·t)·d / (G_90/t_conn · beff))
-        //   = 1 / (1 + π²·E·t·d·t_conn / (G_90·L²))
-        const denom = 1 + (Math.PI ** 2 * E * t * d * t_conn) / (G_90 * Lref ** 2);
-        return 1 / denom;
+    _gamma(effLayer, connLayer, Lref) {
+        const E   = effLayer.grade.E;
+        const G_R = connLayer.grade.G_90;
+        const t   = effLayer.thickness;
+        return 1 / (1 + (Math.PI ** 2 * E * t ** 2) / (12 * G_R * Lref ** 2));
     }
 
     calculate(layup) {
@@ -133,11 +126,11 @@ class GammaMethod extends PanelProperties {
 
         if (n === 3) {
             // top outer: adjacent connector is layers[1]
-            gammas[0] = this._gamma(layers[0], layers[1], beff, Lref);
+            gammas[0] = this._gamma(layers[0], layers[1], Lref);
             gammas[2] = gammas[0];   // symmetric
         } else if (n === 5) {
             // outer layers adjacent to 90° connector
-            gammas[0] = this._gamma(layers[0], layers[1], beff, Lref);
+            gammas[0] = this._gamma(layers[0], layers[1], Lref);
             gammas[4] = gammas[0];   // symmetric
             // middle 0° layer (index 2) stays γ=1
         }
@@ -156,7 +149,7 @@ class GammaMethod extends PanelProperties {
                 layer.Gi
             );
             lp.gamma       = gammas[i];
-            lp.ai          = centroids[i] - zbar;           // arm from NA (signed)
+            lp.ai          = Math.abs(centroids[i] - zbar); // absolute distance from NA
             lp.beff_ti3_12 = beff * layer.thickness ** 3 / 12;
             lp.beff_ti_h2  = gammas[i] * beff * layer.thickness * lp.ai ** 2;
             lp.EiIi        = layer.EiXX * (lp.beff_ti3_12 + lp.beff_ti_h2);

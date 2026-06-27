@@ -65,7 +65,7 @@ function autoOrientations(n) {
 
 function buildLayup() {
     const beff  = parseFloat(document.getElementById('input-beff').value);
-    const Lref  = parseFloat(document.getElementById('input-length').value) * 1000; // m → mm
+    const Lref  = parseFloat(document.getElementById('input-length').value); // mm
     const rows  = document.querySelectorAll('#layer-tbody tr');
 
     const layers = Array.from(rows).map((tr, i) => {
@@ -120,7 +120,7 @@ function renderShearAnalogy(result, beff) {
         <td class="text-end">${fmt(lp.beff_ti3_12, 0)}</td>
         <td class="text-end">${fmt(lp.beff_ti_h2, 0)}</td>
         <td class="text-center">${fmt(lp.EiXX, 0)}</td>
-        <td class="text-end">${fmt(lp.EiIi, 0)}</td>
+        <td class="text-end"><span class="text-monospace">${fmtSci(lp.EiIi)}</span></td>
       </tr>`).join('');
 
     document.getElementById('sa-sum').innerHTML  = fmtSci(result.SEiIi_XX);
@@ -130,16 +130,20 @@ function renderShearAnalogy(result, beff) {
 function renderGamma(result) {
     document.getElementById('gm-na').textContent = fmt(result.neutralAxis, 2) + ' mm';
     const tbody = document.getElementById('gm-tbody');
-    tbody.innerHTML = result.layerData.map(lp => `
-      <tr>
-        <td class="text-center">Layer ${lp.layerIndex}</td>
-        <td class="text-center">${fmt(lp.gamma, 4)}</td>
-        <td class="text-end">${fmt(lp.ai, 2)}</td>
-        <td class="text-end">${fmt(lp.beff_ti3_12, 0)}</td>
-        <td class="text-end">${fmt(lp.beff_ti_h2, 0)}</td>
-        <td class="text-center">${fmt(lp.EiXX, 0)}</td>
-        <td class="text-end">${fmt(lp.EiIi, 0)}</td>
-      </tr>`).join('');
+    const d = '<td class="text-center text-muted">–</td>';
+    tbody.innerHTML = result.layerData.map(lp => {
+        const is90 = lp.EiXX === 0;
+        return `
+          <tr>
+            <td class="text-center">Layer ${lp.layerIndex}</td>
+            ${is90 ? d : `<td class="text-center">${fmt(lp.gamma, 4)}</td>`}
+            ${is90 ? d : `<td class="text-end">${fmt(lp.ai, 2)}</td>`}
+            ${is90 ? d : `<td class="text-end">${fmt(lp.beff_ti3_12, 0)}</td>`}
+            ${is90 ? d : `<td class="text-end">${fmt(lp.beff_ti_h2, 0)}</td>`}
+            <td class="text-center">${fmt(lp.EiXX, 0)}</td>
+            ${is90 ? d : `<td class="text-end"><span class="text-monospace">${fmtSci(lp.EiIi)}</span></td>`}
+          </tr>`;
+    }).join('');
 
     document.getElementById('gm-sum').innerHTML  = fmtSci(result.SEiIi_gamma);
     document.getElementById('gm-eieff').innerHTML = fmtSci(result.EI_eff);
